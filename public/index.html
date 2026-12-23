@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Commute Board</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23525252'/%3E%3Cpath d='M7 22 L13 12 L19 18 L25 9' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <div class="brand">
+      <h1>Commute board</h1>
+      <p class="sub">The fastest way to work or home, drawn on your SwitchBot e-ink display.</p>
+    </div>
+    <ul class="dots" aria-label="Connection status">
+      <li class="sdot" id="dot-osrm" data-state="unknown" title="Local OSRM routing server: checking"><span class="d" aria-hidden="true"></span><span>OSRM</span><span class="sr-only" id="dot-osrm-s">checking</span></li>
+      <li class="sdot" id="dot-sb" data-state="unknown" title="SwitchBot account: checking"><span class="d" aria-hidden="true"></span><span>SwitchBot</span><span class="sr-only" id="dot-sb-s">checking</span></li>
+      <li class="sdot" id="dot-ohgo" data-state="unknown" title="OHGO traffic key: checking"><span class="d" aria-hidden="true"></span><span>OHGO</span><span class="sr-only" id="dot-ohgo-s">checking</span></li>
+      <li class="sdot dry" id="dot-dry" hidden title="DRY_RUN is on: nothing is sent to the device"><span>Dry run</span></li>
+    </ul>
+  </header>
+
+  <!-- Setup checklist (built by app.js) -->
+  <section class="setup" id="setup" aria-labelledby="h-setup" data-collapsed="false" hidden>
+    <div class="setup-head">
+      <h2 id="h-setup">Setup</h2>
+      <span class="allset"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#22c55e"/><path d="M5 8l2.5 2.5 3.5-4" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>All set</span><span class="sub2" id="allset-note"></span></span>
+      <span class="setup-count" id="setup-count"></span>
+      <button type="button" class="link setup-toggle" id="setup-toggle" hidden aria-expanded="false" aria-controls="setup-list">Review</button>
+    </div>
+    <ul class="setup-list" id="setup-list"></ul>
+  </section>
+
+  <main class="layout">
+    <!-- Board -->
+    <section class="card board" id="preview" aria-labelledby="h-board">
+      <div class="card-head">
+        <h2 id="h-board">Board</h2>
+        <div class="seg" role="group" aria-label="Direction">
+          <button type="button" data-dir="toWork" aria-pressed="true">To work</button>
+          <button type="button" data-dir="toHome" aria-pressed="false">To home</button>
+        </div>
+      </div>
+
+      <div class="device">
+        <div class="screen" id="paper" aria-busy="false">
+          <div class="screen-empty" id="paper-empty">
+            <p id="paper-empty-text">Press Refresh to draw the live board.</p>
+            <button type="button" class="btn small" id="paper-empty-btn" hidden>Choose Home and Work</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="readout" id="summary" hidden>
+        <div class="best">
+          <div class="mins-row"><span class="mins" id="best-min"></span><span class="unit">min</span></div>
+          <div class="via" id="best-via"></div>
+          <div class="delay" id="best-delay"></div>
+        </div>
+        <div class="alts-wrap">
+          <p class="eyebrow" id="alts-title">Other routes</p>
+          <ul class="alts" id="alts" aria-labelledby="alts-title"></ul>
+        </div>
+      </div>
+      <p class="alert" id="alert" hidden></p>
+      <ul class="warnings" id="warnings" hidden></ul>
+
+      <div class="actions">
+        <button type="button" class="btn" id="btn-refresh">Refresh</button>
+        <button type="button" class="btn primary" id="btn-push">Push to display</button>
+        <span class="msg" id="msg-preview" role="status" aria-live="polite"></span>
+      </div>
+      <p class="meta" id="meta"></p>
+    </section>
+
+    <!-- Settings (Preferences card) -->
+    <section class="card prefs" id="prefs" aria-labelledby="h-prefs">
+      <h2 id="h-prefs" class="eyebrow prefs-title">Settings</h2>
+      <div class="stage" id="stage">
+
+        <nav class="view menu" id="view-menu" aria-label="Settings">
+          <button type="button" class="row" data-open="commute">
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
+            <span class="rt"><span class="t">Commute</span><span class="h" id="hint-commute">Home and Work</span></span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button type="button" class="row" data-open="switchbot">
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+            <span class="rt"><span class="t">SwitchBot</span><span class="h" id="hint-switchbot">Not connected yet</span></span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button type="button" class="row" data-open="ohgo">
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+            <span class="rt"><span class="t">Traffic data (OHGO)</span><span class="h" id="hint-ohgo">Optional API key</span></span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button type="button" class="row" data-open="schedule">
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+            <span class="rt"><span class="t">Schedule</span><span class="h" id="hint-schedule">When to update</span></span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button type="button" class="row" data-open="device">
+            <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+            <span class="rt"><span class="t">Device &amp; page</span><span class="h" id="hint-device">Which display and page to draw on</span></span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </nav>
+
+        <!-- Commute -->
+        <div class="view panel" id="panel-commute" role="region" aria-label="Commute" hidden>
+          <button type="button" class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Commute</span></button>
+          <div class="panel-body">
+            <div class="pk" id="pk-home">
+              <div class="pk-head">
+                <label for="q-home"><span class="tag home" aria-hidden="true">H</span>Home</label>
+                <button type="button" class="btn small ghost" data-pick="home" aria-pressed="false">Pick on map</button>
+              </div>
+              <div class="sw">
+                <input id="q-home" type="search" autocomplete="off" placeholder="Address or place, then Enter" aria-describedby="chosen-home">
+                <button type="button" class="btn small" id="go-home" aria-label="Search for Home">Search</button>
+                <ul class="results" id="res-home" aria-label="Home search results" hidden></ul>
+              </div>
+              <div class="chosen" id="chosen-home"><span class="muted">Not set</span></div>
+              <label class="frow lbl-row" for="lbl-home"><span class="fl">Label on the board</span><input id="lbl-home" type="text" maxlength="24" placeholder="Home"></label>
+            </div>
+            <div class="pk" id="pk-work">
+              <div class="pk-head">
+                <label for="q-work"><span class="tag work" aria-hidden="true">W</span>Work</label>
+                <button type="button" class="btn small ghost" data-pick="work" aria-pressed="false">Pick on map</button>
+              </div>
+              <div class="sw">
+                <input id="q-work" type="search" autocomplete="off" placeholder="Address or place, then Enter" aria-describedby="chosen-work">
+                <button type="button" class="btn small" id="go-work" aria-label="Search for Work">Search</button>
+                <ul class="results" id="res-work" aria-label="Work search results" hidden></ul>
+              </div>
+              <div class="chosen" id="chosen-work"><span class="muted">Not set</span></div>
+              <label class="frow lbl-row" for="lbl-work"><span class="fl">Label on the board</span><input id="lbl-work" type="text" maxlength="24" placeholder="Work"></label>
+            </div>
+            <div class="map" id="map" role="application" aria-label="Map of home, work and candidate routes">
+              <div class="map-ph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/></svg><span>Loading map…</span></div>
+            </div>
+            <p class="hint" id="map-hint">Search above, or press “Pick on map” and click the map. Routes from the last preview are drawn here. Address search by OpenStreetMap Nominatim.</p>
+            <div class="actions">
+              <button type="button" class="btn primary" id="save-places">Save places</button>
+              <span class="msg" id="msg-places" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- SwitchBot -->
+        <div class="view panel" id="panel-switchbot" role="region" aria-label="SwitchBot" hidden>
+          <button type="button" class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>SwitchBot</span></button>
+          <div class="panel-body">
+            <div class="sb-view" id="sb-idle">
+              <p class="lead">Sign in once with your phone. The same QR sign-in the official SwitchBot e-ink editor uses, so there is nothing to copy or paste.</p>
+              <button type="button" class="btn primary block" id="sb-connect">Connect with SwitchBot app</button>
+              <p class="msg" id="msg-sb" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="sb-view" id="sb-qr" hidden>
+              <div class="qr-box" id="qr-box" aria-label="QR code to scan with the SwitchBot app" role="img"></div>
+              <p class="qr-help">Open the SwitchBot app, tap the scan icon (top right of Home), scan this code and confirm.</p>
+              <div class="qr-status">
+                <span class="qr-state"><span id="qr-spin"></span><span id="qr-state" role="status" aria-live="polite">Preparing code…</span></span>
+                <span class="qr-time" id="qr-time" aria-hidden="true"></span>
+              </div>
+              <button type="button" class="link" id="qr-cancel">Cancel</button>
+            </div>
+
+            <div class="sb-view" id="sb-fail" hidden>
+              <p class="notice bad" id="sb-fail-text" role="alert"></p>
+              <button type="button" class="btn primary block" id="sb-retry">Show a new code</button>
+            </div>
+
+            <div class="sb-view" id="sb-done" hidden>
+              <div class="done-card">
+                <span class="done-check" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#22c55e"/><path d="M5 8l2.5 2.5 3.5-4" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <div class="done-text">
+                  <div class="done-title" id="sb-account" role="status" aria-live="polite">Connected</div>
+                  <div class="done-sub" id="sb-page-line"></div>
+                </div>
+              </div>
+              <p class="done-sub" id="sb-expiry" hidden></p>
+              <p class="notice warn" id="sb-setup-note" hidden></p>
+              <div class="actions split">
+                <button type="button" class="btn" id="sb-open-device">Device &amp; page</button>
+                <button type="button" class="btn" id="sb-rescan" hidden>Scan a new code</button>
+                <button type="button" class="link danger" id="sb-disconnect">Disconnect</button>
+              </div>
+            </div>
+
+            <details class="adv" id="sb-pw">
+              <summary>Sign in with email and password (never needs a rescan)</summary>
+              <div class="adv-body">
+                <p class="hint">A QR login ends after 7 days. With your email and password saved, the app signs in again by itself, so the board keeps updating. The password is stored only on this PC, in <code>data\secrets.json</code>, and is never shown or logged.</p>
+                <form class="plain" id="form-sb-pw" autocomplete="off">
+                <div class="field"><label for="sb-email">SwitchBot email</label><input type="email" id="sb-email" autocomplete="username" spellcheck="false"></div>
+                <div class="field"><label for="sb-password">Password</label><input type="password" id="sb-password" autocomplete="current-password"></div>
+                <div class="field"><label class="check"><input type="checkbox" id="sb-remember" checked> Remember the password so the app can sign in again by itself</label></div>
+                <div class="actions">
+                  <button type="submit" class="btn" id="sb-pw-save">Sign in</button>
+                  <span class="msg" id="msg-sb-pw" role="status" aria-live="polite"></span>
+                </div>
+                </form>
+              </div>
+            </details>
+
+            <details class="adv" id="sb-adv">
+              <summary>Advanced: paste a token instead</summary>
+              <div class="adv-body">
+                <p class="hint">Sign in at the <a href="https://e-ink-home-dashboard.switch-bot.com" target="_blank" rel="noopener noreferrer">SwitchBot e-ink editor</a>, open the browser console (F12) and run <code>copy(JSON.parse(localStorage['swh:auth']).userId)</code>, then the same with <code>.refreshToken</code>. Stored only on this PC.</p>
+                <form class="plain" id="form-sb" autocomplete="off">
+                <div class="field"><label for="sb-user">User id</label><input type="password" id="sb-user" autocomplete="off" spellcheck="false" placeholder="paste to set or replace"></div>
+                <div class="field"><label for="sb-token">Refresh token</label><input type="password" id="sb-token" autocomplete="off" spellcheck="false" placeholder="paste to set or replace"></div>
+                <div class="actions">
+                  <button type="submit" class="btn" id="save-sb">Save token</button>
+                  <span class="msg" id="msg-sb-adv" role="status" aria-live="polite"></span>
+                </div>
+                </form>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- OHGO -->
+        <div class="view panel" id="panel-ohgo" role="region" aria-label="Traffic data (OHGO)" hidden>
+          <button type="button" class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Traffic data (OHGO)</span></button>
+          <div class="panel-body">
+            <p class="lead">Live ODOT slowdowns and incidents colour your route and add delay minutes. Without a key the board still works with free-flow times.</p>
+            <form class="plain" id="form-ohgo" autocomplete="off">
+            <div class="field"><label for="ohgo-key">OHGO API key</label><input type="password" id="ohgo-key" autocomplete="off" spellcheck="false" placeholder="paste to set or replace"></div>
+            <p class="hint">Free key from <a href="https://publicapi.ohgo.com" target="_blank" rel="noopener noreferrer">publicapi.ohgo.com</a>. Stored only on this PC and never shown again.</p>
+            <div class="actions">
+              <button type="submit" class="btn primary" id="save-ohgo">Save key</button>
+              <span class="msg" id="msg-ohgo" role="status" aria-live="polite"></span>
+            </div>
+            </form>
+            <div class="frow static"><span class="fl">Key</span><span class="fv" id="ohgo-state">Not set</span></div>
+
+            <form class="plain" id="form-tomtom" autocomplete="off">
+            <div class="field"><label for="tomtom-key">TomTom API key (optional)</label><input type="password" id="tomtom-key" autocomplete="off" spellcheck="false" placeholder="paste to set or replace"></div>
+            <p class="hint">Adds live travel times along each route, which also catches slowdowns away from ODOT sensors. Free key from <a href="https://developer.tomtom.com" target="_blank" rel="noopener noreferrer">developer.tomtom.com</a>. About 12,000 requests a month on the default weekday schedule.</p>
+            <div class="actions">
+              <button type="submit" class="btn" id="save-tomtom">Save key</button>
+              <button type="button" class="link danger" id="clear-tomtom">Remove</button>
+              <span class="msg" id="msg-tomtom" role="status" aria-live="polite"></span>
+            </div>
+            </form>
+            <div class="frow static"><span class="fl">TomTom key</span><span class="fv" id="tomtom-state">Not set</span></div>
+            <div class="frow static"><span class="fl">Routing server (OSRM)</span><span class="fv" id="osrm-state">Checking…</span></div>
+            <p class="hint" id="osrm-url"></p>
+          </div>
+        </div>
+
+        <!-- Schedule -->
+        <div class="view panel" id="panel-schedule" role="region" aria-label="Schedule" hidden>
+          <button type="button" class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Schedule</span></button>
+          <div class="panel-body">
+            <button type="button" class="trow" id="sch-enabled" role="switch" aria-checked="false">
+              <span class="tr-text"><span class="tr-title">Update the display automatically</span><span class="tr-hint">Refreshes during the hours below. Saves right away.</span></span>
+              <span class="switch" aria-hidden="true"></span>
+            </button>
+            <fieldset class="days"><legend>Days</legend>
+              <div class="chips" id="days"></div>
+            </fieldset>
+            <label class="frow" for="sch-start"><span class="fl">Start</span><input type="time" id="sch-start" required></label>
+            <label class="frow" for="sch-end"><span class="fl">End</span><input type="time" id="sch-end" required></label>
+            <label class="frow" for="sch-switch"><span class="fl">Switch to “home” at</span><input type="time" id="sch-switch" required></label>
+            <label class="frow" for="sch-every"><span class="fl">Update every</span><span class="withunit"><input type="number" id="sch-every" min="1" max="240" step="1" inputmode="numeric"><span>min</span></span></label>
+            <p class="hint">Before the switch time the board shows the way to work; after it, the way home.</p>
+            <div class="actions">
+              <button type="button" class="btn primary" id="save-schedule">Save schedule</button>
+              <span class="msg" id="msg-schedule" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Device & page -->
+        <div class="view panel" id="panel-device" role="region" aria-label="Device and page" hidden>
+          <button type="button" class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>Device &amp; page</span></button>
+          <div class="panel-body">
+            <div id="dev-locked" hidden>
+              <p class="lead">Connect your SwitchBot account first, then choose the display and page here.</p>
+              <button type="button" class="btn primary block" id="dev-go-sb">Connect SwitchBot</button>
+            </div>
+            <div id="dev-main">
+              <p class="notice ok" id="dev-welcome" hidden></p>
+              <div class="field"><label for="sel-device">Weather Station</label>
+                <select id="sel-device"><option value="">Loading…</option></select></div>
+              <p class="caution" role="note"><strong>Pick a spare page.</strong> Never pick the page that holds your real weather screen. The chosen page is overwritten every few minutes.</p>
+              <div class="pages" id="page-list" role="radiogroup" aria-label="Page to draw on"></div>
+              <p class="msg" id="msg-pages" role="status" aria-live="polite"></p>
+              <div class="actions">
+                <button type="button" class="btn primary" id="save-device">Use this page</button>
+                <button type="button" class="btn ghost" id="reload-device">Reload</button>
+                <span class="msg" id="msg-device" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <footer class="runbar" aria-label="Run status">
+    <div class="cell"><span class="k">Last run</span><span class="v" id="st-last">never</span></div>
+    <div class="cell"><span class="k">Result</span><span class="v" id="st-result">-</span></div>
+    <div class="cell"><span class="k">Next run</span><span class="v" id="st-next">-</span></div>
+  </footer>
+</div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

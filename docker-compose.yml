@@ -1,0 +1,30 @@
+services:
+  eink-commute:
+    build: .
+    container_name: eink-commute
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8095:8080"          # this computer only. The page has no password.
+    env_file: .env
+    environment:
+      PORT: "8080"
+      HOST: "0.0.0.0"                  # inside the container; the "ports" line above limits who can reach it
+      DATA_DIR: /data
+    volumes:
+      - ${DATA_DIR_HOST:-./data}:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach an OSRM server published on the host (port 5002)
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# Optional. If the computer running this becomes unreachable from your local network after "up",
+# Docker's automatic subnet may overlap your LAN. Uncomment and pick a range your LAN does not use.
+# networks:
+#   default:
+#     ipam:
+#       config:
+#         - subnet: 172.30.250.0/24

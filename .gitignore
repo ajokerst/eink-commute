@@ -1,0 +1,18 @@
+# settings and secrets the app writes at runtime
+data/
+secrets.json
+.env
+.env.*
+!.env.example
+
+# output of scripts/render-sample.js
+out/
+
+node_modules/
+*.log
+*.zip
+*.pem
+*.key
+.DS_Store
+Thumbs.db
+desktop.ini
