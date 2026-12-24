@@ -4,6 +4,10 @@ eink-commute draws the fastest route for your commute right now on a SwitchBot W
 
 This is an unofficial project, not affiliated with or endorsed by SwitchBot, ODOT/OHGO, TomTom or OpenStreetMap. It talks to the private web API that SwitchBot's own e-ink editor uses, which SwitchBot can change at any time.
 
+![The board: 31 minutes by the fastest route, one alternative, and a map whose line gets thicker where traffic is heavy](docs/screenshots/board.png)
+
+*Drawn with the public places from the tests, not a real commute.*
+
 ## How it works
 
 1. Your own OSRM routing server returns up to three routes with their normal travel time.
